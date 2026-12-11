@@ -1,4 +1,3 @@
-use std::process::ExitCode;
 use crate::path::resolve_config_file;
 
 #[derive(clap::Subcommand)]

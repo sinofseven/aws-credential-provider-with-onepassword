@@ -1,4 +1,3 @@
-use std::process::ExitCode;
 
 #[derive(clap::Args)]
 pub(super) struct Args {
