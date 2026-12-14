@@ -24,12 +24,11 @@ jobs:
       - run: |
           mkdir -p "${{ env.TMP_DIR }}"
           cp "${{ env.SOURCE_BINARY }}" "${{ env.TMP_DIR }}"
-        if: ${{ github.ref_type == 'tag' }}
         env:
           TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
           SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: ${{ github.ref_type == 'tag' }}
+        # if: ${{ github.ref_type == 'tag' }}
         with:
           name: tmp-${{ env.TARGET }}
           path: tmp
@@ -49,12 +48,11 @@ jobs:
       - run: |
           mkdir -p "${{ env.TMP_DIR }}"
           cp "${{ env.SOURCE_BINARY }}" "${{ env.TMP_DIR }}"
-        if: ${{ github.ref_type == 'tag' }}
         env:
           TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
           SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: ${{ github.ref_type == 'tag' }}
+        # if: ${{ github.ref_type == 'tag' }}
         with:
           name: tmp-${{ env.TARGET }}
           path: tmp
@@ -74,12 +72,11 @@ jobs:
       - run: |
           mkdir -p "${{ env.TMP_DIR }}"
           cp "${{ env.SOURCE_BINARY }}" "${{ env.TMP_DIR }}"
-        if: ${{ github.ref_type == 'tag' }}
         env:
           TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
           SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        if: ${{ github.ref_type == 'tag' }}
+        # if: ${{ github.ref_type == 'tag' }}
         with:
           name: tmp-${{ env.TARGET }}
           path: tmp
