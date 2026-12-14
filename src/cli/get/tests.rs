@@ -178,6 +178,35 @@ fn serializes_item_fields_with_aws_field_names() {
 }
 
 #[test]
+fn credential_output_borrows_secret_from_item() {
+    let item = item_with_fields(vec![field(
+        "secret_access_key",
+        ItemFieldType::Concealed,
+        "test-secret-key",
+    )]);
+    let original = item.fields[0].value.expose_secret();
+
+    let output = build_credential_output(&item).unwrap();
+
+    assert!(std::ptr::eq(output.secret_access_key.unwrap(), original));
+}
+
+#[test]
+fn uses_first_supported_field_with_matching_title() {
+    use ItemFieldType::{Concealed, Date, Text};
+
+    let item = item_with_fields(vec![
+        field("access_key_id", Date, "unsupported"),
+        field("access_key_id", Text, "first-access-key"),
+        field("access_key_id", Concealed, "second-access-key"),
+    ]);
+
+    let output = build_credential_output(&item).unwrap();
+
+    assert_eq!(output.access_key_id, Some("first-access-key"));
+}
+
+#[test]
 fn omits_missing_fields_and_ignores_unsupported_types() {
     let item = item_with_fields(vec![
         field("access_key_id", ItemFieldType::Text, "test-access-key"),

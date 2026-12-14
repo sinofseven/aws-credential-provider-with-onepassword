@@ -32,18 +32,18 @@ struct ResolvedOptions {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct CredentialOutput {
-    pub version: usize,
+struct CredentialOutput<'a> {
+    version: usize,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub access_key_id: Option<String>,
+    access_key_id: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub secret_access_key: Option<String>,
+    secret_access_key: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub session_token: Option<String>,
+    session_token: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub expiration: Option<String>,
+    expiration: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub account_id: Option<String>,
+    account_id: Option<&'a str>,
 }
 
 impl Args {
@@ -108,49 +108,40 @@ fn get_onepassword_item(options: &ResolvedOptions) -> Result<Item, String> {
         .map_err(|e| format!("failed to get 1Password item: {e}"))
 }
 
-fn build_credential_output(item: &Item) -> Result<CredentialOutput, String> {
-    let access_key_id = get_field(item, "access_key_id");
-    let secret_access_key = get_field(item, "secret_access_key");
-    let session_token = get_field(item, "session_token");
-    let raw_expiration = get_field(item, "expiration");
-    let account_id = get_field(item, "account_id");
-
-    let expiration = if let Some(raw) = raw_expiration {
-        Some(unix_str_to_rfc3339(&raw)?)
-    } else {
-        None
-    };
-
+fn build_credential_output(item: &Item) -> Result<CredentialOutput<'_>, String> {
     Ok(CredentialOutput {
         version: 1,
-        access_key_id,
-        secret_access_key,
-        session_token,
-        expiration,
-        account_id,
+        access_key_id: get_field(item, "access_key_id"),
+        secret_access_key: get_field(item, "secret_access_key"),
+        session_token: get_field(item, "session_token"),
+        expiration: get_field(item, "expiration")
+            .map(unix_str_to_rfc3339)
+            .transpose()?,
+        account_id: get_field(item, "account_id"),
     })
 }
 
-fn get_field(item: &Item, title: &str) -> Option<String> {
+fn get_field<'a>(item: &'a Item, title: &str) -> Option<&'a str> {
     item.fields
         .iter()
         .find(|field| {
             field.title == title
-                && (field.field_type == ItemFieldType::Concealed
-                    || field.field_type == ItemFieldType::Text)
+                && matches!(
+                    field.field_type,
+                    ItemFieldType::Concealed | ItemFieldType::Text
+                )
         })
-        .map(|field| field.value.expose_secret().into())
+        .map(|field| field.value.expose_secret())
 }
 
-fn unix_str_to_rfc3339(s: &str) -> Result<String, String> {
-    let secs: i64 = s
+fn unix_str_to_rfc3339(timestamp: &str) -> Result<String, String> {
+    let seconds = timestamp
         .trim()
         .parse()
         .map_err(|e| format!("failed to convert unixtime str to unixtime int: {e}"))?;
 
-    let dt = time::OffsetDateTime::from_unix_timestamp(secs)
-        .map_err(|e| format!("failed to convert unixtime int to datetime: {e}"))?;
-
-    dt.format(&time::format_description::well_known::Rfc3339)
+    time::OffsetDateTime::from_unix_timestamp(seconds)
+        .map_err(|e| format!("failed to convert unixtime int to datetime: {e}"))?
+        .format(&time::format_description::well_known::Rfc3339)
         .map_err(|e| format!("failed to format RFC3339: {e}"))
 }
