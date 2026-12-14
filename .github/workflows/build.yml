@@ -1,0 +1,142 @@
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - "v*"
+
+env:
+  BINARY_NAME: aws-credential-provider-with-onepassword
+  THIRD_PARTY_LICENSE_OUTPUT: THIRD_PARTY_LICENSES.html
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-24.04
+    env:
+      TARGET: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          target: ${{ env.TARGET }}
+      - run: cargo build --release --target $TARGET
+      - run: |
+          mkdir -p "${{ env.TMP_DIR }}"
+          cp "${{ env.SOURCE_BINARY }}" "${{ env.TMP_DIR }}"
+        if: ${{ github.ref_type == 'tag' }}
+        env:
+          TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
+          SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ github.ref_type == 'tag' }}
+        with:
+          name: tmp-${{ env.TARGET }}
+          path: tmp
+          retention-days: 1
+
+  build-linux-arm64:
+    runs-on: ubuntu-24.04-arm
+    env:
+      TARGET: aarch64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          target: ${{ env.TARGET }}
+      - run: cargo build --release --target $TARGET
+      - run: |
+          mkdir -p "${{ env.TMP_DIR }}"
+          cp "${{ env.SOURCE_BINARY }}" "${{ env.TMP_DIR }}"
+        if: ${{ github.ref_type == 'tag' }}
+        env:
+          TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
+          SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ github.ref_type == 'tag' }}
+        with:
+          name: tmp-${{ env.TARGET }}
+          path: tmp
+          retention-days: 1
+
+  build-macos:
+    runs-on: macos-latest
+    env:
+      TARGET: aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          target: ${{ env.TARGET }}
+      - run: cargo build --release --target $TARGET
+      - run: |
+          mkdir -p "${{ env.TMP_DIR }}"
+          cp "${{ env.SOURCE_BINARY }}" "${{ env.TMP_DIR }}"
+        if: ${{ github.ref_type == 'tag' }}
+        env:
+          TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
+          SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: ${{ github.ref_type == 'tag' }}
+        with:
+          name: tmp-${{ env.TARGET }}
+          path: tmp
+          retention-days: 1
+
+  third-party-licenses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - run: cargo install --locked --features cli cargo-about
+      - run: cargo about generate about.hbs > ${{ env.THIRD_PARTY_LICENSE_OUTPUT }}
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: third_party_licenses
+          path: ${{ env.THIRD_PARTY_LICENSE_OUTPUT }}
+          retention-days: 1
+
+  packaging:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    needs:
+      - build-linux-x86_64
+      - build-linux-arm64
+      - build-macos
+      - third-party-licenses
+    # if: ${{ github.ref_type == 'tag' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          pattern: tmp-*
+          merge-multiple: true
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: third_party_licenses
+      - run: find . -type f | sort
+      - run: ls package | xargs -I {} sh -c 'chmod +x package/{}/*'
+      - run: ls package | xargs -I {} cp ${{ env.THIRD_PARTY_LICENSE_OUTPUT }} package/{}/
+      - run: ls package | xargs -I {} cp README.md package/{}/
+      - run: ls package | xargs -I {} cp LICENSE package/{}/
+      - run: ls . | xargs -I {} zip -r "{}.zip" "{}"
+        working-directory: package
+      - run: find package -type f | sort
+      - run: |
+          FILES=$(find package -type f | grep -F ".zip")
+          echo "files<<EOF" >> $GITHUB_OUTPUT
+          echo "$FILES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+        id: release-files
+      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3
+        with:
+          draft: true
+          generate_release_notes: true
+          files: package/*.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        if: ${{ github.ref_type == 'tag' }}
