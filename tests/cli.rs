@@ -127,3 +127,11 @@ fn get_reports_config_read_errors() {
 
     assert_cli_error(home.run(&["get"]), "failed to config file");
 }
+
+#[test]
+fn get_reports_when_a_config_parent_is_a_file() {
+    let home = TestHome::new();
+    fs::write(home.0.join(".config"), "").unwrap();
+
+    assert_cli_error(home.run(&["get"]), "failed to config file");
+}

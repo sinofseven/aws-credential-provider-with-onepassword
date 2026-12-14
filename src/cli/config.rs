@@ -1,4 +1,4 @@
-use crate::path::resolve_config_file;
+use crate::config::path;
 
 #[derive(clap::Subcommand)]
 pub(super) enum Command {
@@ -10,8 +10,7 @@ impl Command {
     pub(super) fn run(self) -> Result<(), String> {
         match self {
             Self::Path => {
-                let path = resolve_config_file()?;
-                println!("{}", path.display());
+                println!("{}", path()?.display());
                 Ok(())
             }
         }

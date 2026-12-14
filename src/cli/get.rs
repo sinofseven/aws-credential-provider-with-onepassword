@@ -1,6 +1,4 @@
-use crate::config::Configure;
-use serde::Serialize;
-use type_safe_onepassword_sdk_unofficial::{Client, Item, ItemFieldType, ItemId, VaultId};
+use crate::{config::Config, credentials::CredentialOutput, onepassword::ItemLocation};
 
 #[cfg(test)]
 mod tests;
@@ -24,35 +22,13 @@ pub(super) struct Args {
     alias_name: Option<String>,
 }
 
-struct ResolvedOptions {
-    account_id: String,
-    vault_id: String,
-    item_id: String,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "PascalCase")]
-struct CredentialOutput<'a> {
-    version: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    access_key_id: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    secret_access_key: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    session_token: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    expiration: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    account_id: Option<&'a str>,
-}
-
 impl Args {
     pub(super) fn run(self) -> Result<(), String> {
-        let config = Configure::load()?;
-        let options = self.resolve_options(&config)?;
+        let config = Config::load()?;
+        let location = self.resolve_item_location(&config)?;
 
-        let item = get_onepassword_item(&options)?;
-        let credential_output = build_credential_output(&item)?;
+        let item = location.fetch()?;
+        let credential_output = CredentialOutput::from_item(&item)?;
         let text = serde_json::to_string(&credential_output)
             .map_err(|e| format!("failed to serialize credential output: {e}"))?;
         println!("{text}");
@@ -60,17 +36,17 @@ impl Args {
         Ok(())
     }
 
-    fn resolve_options(self, config: &Configure) -> Result<ResolvedOptions, String> {
+    fn resolve_item_location(self, config: &Config) -> Result<ItemLocation, String> {
         let alias = self
             .alias_name
             .as_deref()
-            .and_then(|name| config.resolve(name));
+            .and_then(|name| config.alias(name));
         let account_id = self.account_id.or_else(|| alias?.account_id.clone());
         let vault_id = self.vault_id.or_else(|| alias?.vault_id.clone());
         let item_id = self.item_id.or_else(|| alias?.item_id.clone());
 
         match (account_id, vault_id, item_id) {
-            (Some(account_id), Some(vault_id), Some(item_id)) => Ok(ResolvedOptions {
+            (Some(account_id), Some(vault_id), Some(item_id)) => Ok(ItemLocation {
                 account_id,
                 vault_id,
                 item_id,
@@ -92,56 +68,4 @@ impl Args {
             }
         }
     }
-}
-
-fn get_onepassword_item(options: &ResolvedOptions) -> Result<Item, String> {
-    let mut client = Client::builder(&options.account_id)
-        .integration_name("aws-credential-provider-with-onepassword")
-        .build()
-        .map_err(|e| format!("failed to create 1Password Client: {e}"))?;
-    client
-        .items()
-        .get(
-            &VaultId::new(&options.vault_id),
-            &ItemId::new(&options.item_id),
-        )
-        .map_err(|e| format!("failed to get 1Password item: {e}"))
-}
-
-fn build_credential_output(item: &Item) -> Result<CredentialOutput<'_>, String> {
-    Ok(CredentialOutput {
-        version: 1,
-        access_key_id: get_field(item, "access_key_id"),
-        secret_access_key: get_field(item, "secret_access_key"),
-        session_token: get_field(item, "session_token"),
-        expiration: get_field(item, "expiration")
-            .map(unix_str_to_rfc3339)
-            .transpose()?,
-        account_id: get_field(item, "account_id"),
-    })
-}
-
-fn get_field<'a>(item: &'a Item, title: &str) -> Option<&'a str> {
-    item.fields
-        .iter()
-        .find(|field| {
-            field.title == title
-                && matches!(
-                    field.field_type,
-                    ItemFieldType::Concealed | ItemFieldType::Text
-                )
-        })
-        .map(|field| field.value.expose_secret())
-}
-
-fn unix_str_to_rfc3339(timestamp: &str) -> Result<String, String> {
-    let seconds = timestamp
-        .trim()
-        .parse()
-        .map_err(|e| format!("failed to convert unixtime str to unixtime int: {e}"))?;
-
-    time::OffsetDateTime::from_unix_timestamp(seconds)
-        .map_err(|e| format!("failed to convert unixtime int to datetime: {e}"))?
-        .format(&time::format_description::well_known::Rfc3339)
-        .map_err(|e| format!("failed to format RFC3339: {e}"))
 }

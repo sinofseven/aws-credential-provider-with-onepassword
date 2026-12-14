@@ -1,42 +1,42 @@
 use serde::Deserialize;
+use std::{fs, io::ErrorKind, path::PathBuf};
 
-#[derive(Deserialize, Debug, Clone)]
-pub struct Alias {
-    pub name: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub account_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub vault_id: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub item_id: Option<String>,
+#[derive(Deserialize)]
+pub(crate) struct Alias {
+    name: String,
+    pub(crate) account_id: Option<String>,
+    pub(crate) vault_id: Option<String>,
+    pub(crate) item_id: Option<String>,
 }
 
-#[derive(Deserialize, Debug, Clone)]
-pub struct Configure {
+#[derive(Default, Deserialize)]
+pub(crate) struct Config {
     #[serde(rename = "alias")]
     aliases: Vec<Alias>,
 }
 
-impl Configure {
-    pub(crate) fn load() -> Result<Configure, String> {
-        let path = crate::path::resolve_config_file()?;
+pub(crate) fn path() -> Result<PathBuf, String> {
+    dirs::home_dir()
+        .map(|home| {
+            home.join(".config")
+                .join(env!("CARGO_PKG_NAME"))
+                .join("config.toml")
+        })
+        .ok_or_else(|| "failed to resolve Home directory".into())
+}
 
-        if !path.exists() {
-            return Ok(Configure {
-                aliases: Vec::new(),
-            });
-        }
+impl Config {
+    pub(crate) fn load() -> Result<Self, String> {
+        let text = match fs::read_to_string(path()?) {
+            Ok(text) => text,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) => return Err(format!("failed to config file: {error}")),
+        };
 
-        let text =
-            std::fs::read_to_string(&path).map_err(|e| format!("failed to config file: {e}"))?;
-
-        let config =
-            toml::from_str(&text).map_err(|e| format!("failed to deserialize config file: {e}"))?;
-
-        Ok(config)
+        toml::from_str(&text).map_err(|e| format!("failed to deserialize config file: {e}"))
     }
 
-    pub(crate) fn resolve(&self, name: &str) -> Option<&Alias> {
+    pub(crate) fn alias(&self, name: &str) -> Option<&Alias> {
         self.aliases.iter().find(|alias| alias.name == name)
     }
 }

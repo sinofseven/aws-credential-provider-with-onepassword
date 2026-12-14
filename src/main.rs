@@ -1,6 +1,7 @@
 mod cli;
-pub mod config;
-pub mod path;
+mod config;
+mod credentials;
+mod onepassword;
 
 fn main() -> Result<(), String> {
     cli::run()
