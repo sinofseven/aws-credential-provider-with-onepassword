@@ -123,11 +123,11 @@ fn build_credential_output(item: &Item) -> Result<CredentialOutput, String> {
 
     Ok(CredentialOutput {
         version: 1,
-        access_key_id: access_key_id,
-        secret_access_key: secret_access_key,
-        session_token: session_token,
-        expiration: expiration,
-        account_id: account_id,
+        access_key_id,
+        secret_access_key,
+        session_token,
+        expiration,
+        account_id,
     })
 }
 
