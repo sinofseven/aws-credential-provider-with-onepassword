@@ -132,3 +132,4 @@ rustc-ice-*.txt
 
 ### Custom
 tmp/
+security-audit/
