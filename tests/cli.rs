@@ -104,6 +104,23 @@ fn get_reports_invalid_toml() {
 }
 
 #[test]
+fn get_reports_alias_with_an_invalid_id_type() {
+    let home = TestHome::new();
+    home.write_config(
+        r#"
+[[alias]]
+name = "work"
+account_id = 123
+"#,
+    );
+
+    assert_cli_error(
+        home.run(&["get", "--alias-name", "work"]),
+        "failed to deserialize config file",
+    );
+}
+
+#[test]
 fn get_reports_config_read_errors() {
     let home = TestHome::new();
     fs::create_dir_all(home.config_path()).unwrap();
