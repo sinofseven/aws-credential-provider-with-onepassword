@@ -1,4 +1,4 @@
-use super::ItemLocation;
+use super::{Args, ItemLocation};
 use crate::cli::{Cli, Command};
 use crate::config::Config;
 use clap::Parser;
@@ -21,8 +21,7 @@ name = "partial"
 vault_id = "partial-vault"
 "#;
 
-fn resolve(args: &[&str]) -> Result<ItemLocation, String> {
-    let config = toml::from_str::<Config>(CONFIG).unwrap();
+fn parse_args(args: &[&str]) -> Args {
     let cli = Cli::try_parse_from(
         ["credential-provider", "get"]
             .into_iter()
@@ -32,7 +31,11 @@ fn resolve(args: &[&str]) -> Result<ItemLocation, String> {
     let Command::Get(args) = cli.command else {
         panic!("expected the get command");
     };
-    args.resolve_item_location(&config)
+    args
+}
+
+fn resolve(args: &[&str]) -> Result<ItemLocation, String> {
+    parse_args(args).resolve_item_location(|| Ok(toml::from_str::<Config>(CONFIG).unwrap()))
 }
 
 impl ItemLocation {
@@ -92,7 +95,7 @@ fn explicit_ids_fill_in_a_partial_alias() {
 }
 
 #[test]
-fn all_explicit_ids_work_without_a_matching_alias() {
+fn all_explicit_ids_skip_loading_config() {
     let args = [
         "--account-id",
         "cli-account",
@@ -101,11 +104,16 @@ fn all_explicit_ids_work_without_a_matching_alias() {
         "--item-id",
         "cli-item",
     ];
-    let options = resolve(&args).unwrap();
+    let load_config = || panic!("configuration should not be loaded when all IDs are explicit");
+    let options = parse_args(&args)
+        .resolve_item_location(load_config)
+        .unwrap();
     assert_eq!(options.ids(), ("cli-account", "cli-vault", "cli-item"));
 
     let args = [args.as_slice(), &["--alias-name", "unknown"]].concat();
-    let options = resolve(&args).unwrap();
+    let options = parse_args(&args)
+        .resolve_item_location(load_config)
+        .unwrap();
     assert_eq!(options.ids(), ("cli-account", "cli-vault", "cli-item"));
 }
 

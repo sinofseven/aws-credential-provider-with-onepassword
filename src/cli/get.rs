@@ -24,8 +24,7 @@ pub(super) struct Args {
 
 impl Args {
     pub(super) fn run(self) -> Result<(), String> {
-        let config = Config::load()?;
-        let location = self.resolve_item_location(&config)?;
+        let location = self.resolve_item_location(Config::load)?;
 
         let item = location.fetch()?;
         let credential_output = CredentialOutput::from_item(&item)?;
@@ -36,16 +35,27 @@ impl Args {
         Ok(())
     }
 
-    fn resolve_item_location(self, config: &Config) -> Result<ItemLocation, String> {
-        let alias = self
-            .alias_name
-            .as_deref()
-            .and_then(|name| config.alias(name));
-        let account_id = self.account_id.or_else(|| alias?.account_id.clone());
-        let vault_id = self.vault_id.or_else(|| alias?.vault_id.clone());
-        let item_id = self.item_id.or_else(|| alias?.item_id.clone());
+    fn resolve_item_location(
+        self,
+        load_config: impl FnOnce() -> Result<Config, String>,
+    ) -> Result<ItemLocation, String> {
+        let ids = match (self.account_id, self.vault_id, self.item_id) {
+            explicit @ (Some(_), Some(_), Some(_)) => explicit,
+            (account_id, vault_id, item_id) => {
+                let config = load_config()?;
+                let alias = self
+                    .alias_name
+                    .as_deref()
+                    .and_then(|name| config.alias(name));
+                (
+                    account_id.or_else(|| alias?.account_id.clone()),
+                    vault_id.or_else(|| alias?.vault_id.clone()),
+                    item_id.or_else(|| alias?.item_id.clone()),
+                )
+            }
+        };
 
-        match (account_id, vault_id, item_id) {
+        match ids {
             (Some(account_id), Some(vault_id), Some(item_id)) => Ok(ItemLocation {
                 account_id,
                 vault_id,
