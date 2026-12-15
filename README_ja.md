@@ -14,7 +14,17 @@
 
 ## インストール
 
+### Homebrew（推奨）
+
+```sh
+brew install sinofseven/luciferous-tap/aws-credential-provider-with-onepassword
+```
+
+### GitHub Releases
+
 リリースが公開されている場合は、[GitHub Releases](https://github.com/sinofseven/aws-credential-provider-with-onepassword/releases) から環境に合う ZIP をダウンロードし、実行ファイルを任意の場所に展開します。
+
+### ソースからビルド
 
 ソースからインストールする場合は、安定版の Rust と Cargo を用意し、リポジトリのルートで次を実行します。
 
@@ -22,7 +32,7 @@
 cargo install --path . --locked
 ```
 
-AWS の設定には、インストールした実行ファイルの絶対パスを指定します。Cargo の既定のインストール先は `~/.cargo/bin/` です。
+Cargo の既定のインストール先は `~/.cargo/bin/` です。
 
 ## 設定
 
@@ -60,11 +70,11 @@ item_id = "ITEM_ID"
 
 ### 3. AWS プロファイルを設定する
 
-`~/.aws/config` に以下のプロファイルを追加します。実行ファイルのパスは実際の絶対パスに置き換え、利用する AWS リージョンを指定します。
+`~/.aws/config` に以下のプロファイルを追加します。例では Apple Silicon Mac の Homebrew の既定パスを使っています。必要に応じて実行ファイルの実際の絶対パスに置き換え、利用する AWS リージョンを指定します。
 
 ```ini
 [profile onepassword-work]
-credential_process = /Users/your-name/.cargo/bin/aws-credential-provider-with-onepassword get --alias-name work
+credential_process = /opt/homebrew/bin/aws-credential-provider-with-onepassword get --alias-name work
 region = us-east-1
 ```
 

@@ -14,7 +14,17 @@ In the 1Password desktop app, enable **Settings → Developer → Integrate with
 
 ## Install
 
+### Homebrew (recommended)
+
+```sh
+brew install sinofseven/luciferous-tap/aws-credential-provider-with-onepassword
+```
+
+### GitHub Releases
+
 When a release is available, download the ZIP for your platform from [GitHub Releases](https://github.com/sinofseven/aws-credential-provider-with-onepassword/releases) and extract the executable to a location of your choice.
+
+### Build from source
 
 To install from source with stable Rust and Cargo, run the following from the repository root.
 
@@ -22,7 +32,7 @@ To install from source with stable Rust and Cargo, run the following from the re
 cargo install --path . --locked
 ```
 
-Use the full path to the installed executable in your AWS configuration. With Cargo's default installation directory, the executable is under `~/.cargo/bin/`.
+With Cargo's default installation directory, the executable is under `~/.cargo/bin/`.
 
 ## Configure
 
@@ -60,11 +70,11 @@ Replace the example account, vault, and item values with your own. Add one `[[al
 
 ### 3. Configure an AWS profile
 
-Add this profile to `~/.aws/config`. Replace the executable path with its actual absolute path and set the region for your workload.
+Add this profile to `~/.aws/config`. The example uses the default Homebrew path on Apple Silicon. Replace it with the actual absolute path if needed and set the region for your workload.
 
 ```ini
 [profile onepassword-work]
-credential_process = /Users/your-name/.cargo/bin/aws-credential-provider-with-onepassword get --alias-name work
+credential_process = /opt/homebrew/bin/aws-credential-provider-with-onepassword get --alias-name work
 region = us-east-1
 ```
 

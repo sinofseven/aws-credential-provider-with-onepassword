@@ -28,7 +28,7 @@ jobs:
           TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
           SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        # if: ${{ github.ref_type == 'tag' }}
+        if: ${{ github.ref_type == 'tag' }}
         with:
           name: tmp-${{ env.TARGET }}
           path: tmp
@@ -52,7 +52,7 @@ jobs:
           TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
           SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        # if: ${{ github.ref_type == 'tag' }}
+        if: ${{ github.ref_type == 'tag' }}
         with:
           name: tmp-${{ env.TARGET }}
           path: tmp
@@ -76,7 +76,7 @@ jobs:
           TMP_DIR: tmp/package/${{ env.BINARY_NAME }}_${{ github.ref_name }}_${{ env.TARGET }}
           SOURCE_BINARY: target/${{ env.TARGET }}/release/${{ env.BINARY_NAME }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        # if: ${{ github.ref_type == 'tag' }}
+        if: ${{ github.ref_type == 'tag' }}
         with:
           name: tmp-${{ env.TARGET }}
           path: tmp
@@ -105,7 +105,7 @@ jobs:
       - build-linux-arm64
       - build-macos
       - third-party-licenses
-    # if: ${{ github.ref_type == 'tag' }}
+    if: ${{ github.ref_type == 'tag' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
