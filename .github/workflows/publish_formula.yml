@@ -1,0 +1,78 @@
+name: publish_formula.yml
+
+on:
+  release:
+    types:
+      - published
+
+jobs:
+  check-latest:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      is-latest: ${{ steps.release.outputs.is-latest }}
+    steps:
+      - name: Check if the published release is Latest
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          latest_tag=$(gh api graphql \
+            -F owner='{owner}' -F name='{repo}' \
+            -f query='query($owner: String!, $name: String!) {
+              repository(owner: $owner, name: $name) {
+                latestRelease { tagName }
+              }
+            }' --jq '.data.repository.latestRelease.tagName // empty')
+
+          if [[ -n "$latest_tag" && "$latest_tag" == "$RELEASE_TAG" ]]; then
+            echo 'is-latest=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'is-latest=false' >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: check-latest
+    if: needs.check-latest.outputs.is-latest == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - name: Request ID Token
+        id: get-jwt-token
+        uses: sinofseven/action-request-id-token@d98c556ca8df2d4d50b9e59255284ede00a770b1 # v1.0.1
+        with:
+          audience: ${{ secrets.JWT_AUDIENCE }}
+
+      - name: Request PAT
+        id: get-pat
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
+        with:
+          client-id: ${{ secrets.CLIENT_ID_LUCIFEROUS_TAP_PAT_PROVIDER }}
+          private-key: ${{ secrets.PRIVATE_KEY_LUCIFEROUS_TAP_PAT_PROVIDER }}
+          owner: sinofseven
+          repositories: homebrew-luciferous-tap
+
+      - name: Dispatch workflow
+        uses: sinofseven/action-workflow-dispatch@d14f3b51612cd9200658a52b8576981c4f96d6f6 # v1.0.0
+        with:
+          target_repo: "sinofseven/homebrew-luciferous-tap"
+          ref: master
+          workflow_id: create_formula_by_published_release.yml
+          token: ${{ steps.get-pat.outputs.token }}
+          inputs: |
+            {
+              "name": "aws-credential-provider-with-onepassword",
+              "display_name": "aws-credential-provider-with-onepassword",
+              "file_name": "aws-credential-provider-with-onepassword.rb",
+              "class_name": "AwsCredentialProviderWithOnepassword",
+              "version": ${{ toJSON(github.event.release.tag_name) }},
+              "description": "Provides AWS credentials stored in 1Password via credential_process",
+              "license": "MIT",
+              "bin_name": "aws-credential-provider-with-onepassword",
+              "command_test": "--version",
+              "jwt_token": "${{ steps.get-jwt-token.outputs.jwt-token }}"
+            }
